@@ -6,3 +6,8 @@ SIZE = 100
 small = Image.open("target.png").convert("RGB").resize((SIZE,SIZE))
 target = np.array(small,dtype=np.int32)
 print(target.shape,target[50,50])
+img = Image.new("RGB",(SIZE,SIZE),"white")
+draw = ImageDraw.Draw(img,"RGBA")
+draw.polygon([10, 10, 80, 20, 40, 80], fill=(255,0,0,128))
+draw.polygon([20, 20, 90, 30, 50, 90], fill=(0,255,0,128))
+img.resize((400,400)).show()
