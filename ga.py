@@ -2,6 +2,7 @@ import csv, time
 from pathlib import Path
 import numpy as np
 from PIL import Image,ImageDraw
+import matplotlib.pyplot as plt
 
 SIZE = 100
 
@@ -11,6 +12,10 @@ LOW  = np.array([0, 0, 0, 0, 0, 0,   0,   0,   0,  20])
 HIGH = np.array([100]*6 + [255, 255, 255, 150])
 
 P_MUT, P_SWAP = 0.05, 0.05
+
+POP, K, ELITE = 50, 3, 2
+
+GENS = 1500
 
 raw = Image.open("target.png")
 small = raw.convert("RGB").resize((SIZE, SIZE), Image.LANCZOS)
@@ -57,14 +62,57 @@ def mutate(ch, rng, mode="gaussian"):
 
     return child
 
-rng = np.random.default_rng(SEED)
-best = random_chromosome(rng)
-best_fit = fitness(best, target)
-for step in range(50001):
-    child = mutate(best, rng)
-    f = fitness(child, target)
-    if f > best_fit:
-        best, best_fit = child, f
-    if step % 1000 == 0:
-        print(step, best_fit)
-render(best).resize((400, 400)).show()
+def tournament(pop, fits, rng):
+    idx = rng.choice(len(pop), size=K, replace=False)
+    return pop[max(idx, key=lambda i: fits[i])]
+
+def crossover(p1, p2, rng):
+    mask = rng.random(N_TRI) < 0.5    
+    return np.where(mask[:, None], p1, p2)
+
+
+def run(target, mode, out):
+    out.mkdir(parents=True, exist_ok=True)
+    rng = np.random.default_rng(SEED)
+    pop = [random_chromosome(rng) for _ in range(POP)]
+    history, frames, start = [], [], time.time()
+
+    for gen in range(GENS + 1):
+        fits = [fitness(ch, target) for ch in pop]
+        order = np.argsort(fits)[::-1]         
+        best = pop[order[0]]
+        history.append((gen, fits[order[0]], float(np.mean(fits))))
+
+        if gen % 50 == 0:
+            frames.append(render(best).resize((300, 300), Image.NEAREST))
+        if gen in (0, 1, 2, 3, 4, 5, 10, 20, 50, 100, 200, 500, 1000):
+            render(best).save(out / f"generation_{gen}.png")
+            print(mode, gen, fits[order[0]], f"{time.time()-start:.0f}s")
+        if gen == GENS:
+            break
+
+        new_pop = [pop[i].copy() for i in order[:ELITE]]    # elitism
+        while len(new_pop) < POP:
+            p1 = tournament(pop, fits, rng)
+            p2 = tournament(pop, fits, rng)
+            new_pop.append(mutate(crossover(p1, p2, rng), rng, mode))
+        pop = new_pop
+
+    with open(out / "fitness.csv", "w", newline="") as f:
+        w = csv.writer(f)
+        w.writerow(["generation", "best", "average"])
+        w.writerows(history)
+    frames[0].save(out / "evolution.gif", save_all=True,
+                   append_images=frames[1:], duration=150, loop=0)
+    return history
+results = {m: run(target, m, Path("results") / m) for m in ("gaussian", "uniform")}
+
+plt.figure(figsize=(9, 5))
+for mode, h in results.items():
+    gens, best, avg = zip(*h)
+    plt.plot(gens, best, label=f"{mode} best")
+    plt.plot(gens, avg, "--", alpha=0.5, label=f"{mode} average")
+plt.xlabel("Generation")
+plt.ylabel("Fitness")
+plt.legend()
+plt.savefig("results/convergence.png", dpi=150)
