@@ -10,6 +10,8 @@ SEED = 42
 LOW  = np.array([0, 0, 0, 0, 0, 0,   0,   0,   0,  20])
 HIGH = np.array([100]*6 + [255, 255, 255, 150])
 
+P_MUT, P_SWAP = 0.05, 0.05
+
 raw = Image.open("target.png")
 small = raw.convert("RGB").resize((SIZE, SIZE), Image.LANCZOS)
 target = np.array(small,dtype=np.int32)
@@ -30,4 +32,27 @@ def render(ch):
 def fitness(ch,target):
     diff = target - np.array(render(ch),dtype=np.int32)
     return -int(np.sum(diff**2))  
-print(fitness(random_chromosome(np.random.default_rng(SEED)),target[50,50]))
+
+def mutate(ch, rng, mode="gaussian"):
+    child = ch.copy()
+    for i in range(N_TRI):
+        if rng.random() >= P_MUT:
+            continue
+        vertex  = rng.integers(3)
+        channel = rng.integers(4)
+        x_col = 2 * vertex
+        y_col = 2 * vertex + 1
+        c_col = 6 + channel
+        cols  = [x_col, y_col, c_col]
+        if mode == "gaussian":
+            std = np.array([10, 10, 25])
+            new_vals = child[i, cols] + rng.normal(0, std, size=3)
+            new_vals = np.rint(new_vals)
+        else:                                
+            new_vals = rng.integers(LOW[cols], HIGH[cols] + 1, size=3)
+        child[i, cols] = np.clip(new_vals, LOW[cols], HIGH[cols])
+    if rng.random() < P_SWAP:
+        a, b = rng.choice(N_TRI, size=2, replace=False)
+        child[[a, b]] = child[[b, a]]
+
+    return child
