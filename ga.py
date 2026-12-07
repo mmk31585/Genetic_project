@@ -56,3 +56,15 @@ def mutate(ch, rng, mode="gaussian"):
         child[[a, b]] = child[[b, a]]
 
     return child
+
+rng = np.random.default_rng(SEED)
+best = random_chromosome(rng)
+best_fit = fitness(best, target)
+for step in range(50001):
+    child = mutate(best, rng)
+    f = fitness(child, target)
+    if f > best_fit:
+        best, best_fit = child, f
+    if step % 1000 == 0:
+        print(step, best_fit)
+render(best).resize((400, 400)).show()
