@@ -27,8 +27,7 @@ def render(ch):
     bg = Image.new("RGBA", img.size, (255, 255, 255, 255))
     img = Image.alpha_composite(bg, img).convert("RGB")
     return img
-rng = np.random.default_rng(SEED)
-ch = random_chromosome(rng)
-print(ch)
-print(ch.shape)
-render(ch).resize((SIZE*4,SIZE*4), Image.NEAREST).show()
+def fitness(ch,target):
+    diff = target - np.array(render(ch),dtype=np.int32)
+    return -int(np.sum(diff**2))  
+print(fitness(random_chromosome(np.random.default_rng(SEED)),target[50,50]))
